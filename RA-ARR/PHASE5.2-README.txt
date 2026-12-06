@@ -1,0 +1,18 @@
+RA-ARR Phase 5.2 — experimental scheduling upgrade
+Install over Phase 5.1 (or Phase 5 with the existing Phase 3 Python server).
+Stop the server, back up frontend and engine/api.cpp, then extract into ~/RA-ARR.
+Compile: g++ -std=c++17 -O2 engine/api.cpp -o engine/scheduler_api
+Run: python3 server.py
+Open http://127.0.0.1:8000 and hard refresh.
+Select Early preemption demo, Activate factory, RA-ARR V2, then Step +1 twice.
+Compiler initially receives Q=11 but runs only 2 units. Editor starts at t=2.
+The selector RA-ARR refers to the preserved V1. V2 is a separate fourth policy.
+Original scheduler.cpp, compare.cpp and server.py are not changed.
+
+V2 rules: Qmax=max(2,12-min(6,2*(ready_count-1))-floor(4*allocated_RAM/capacity)-min(3,deferred_count)). Qbase=clamp(floor(mean remaining burst),1,Qmax). Select oldest ready process if it has waited at least 12 units; otherwise prefer interactive jobs with no prior CPU access, then other interactive jobs, then FIFO. Cap interactive quantum at 4 if competing, except aging selections. A noninteractive non-aged slice can be interrupted after at least one executed unit if an interactive process is newly admitted and has not yet received CPU. All policies have identical FIFO RAM admission. Constants are experimental, not optimized or proven optimal.
+
+Run benchmark: python3 tests/benchmark.py
+Second seed: python3 tests/benchmark.py --seed 251204 --rr-quantum 5 --output benchmark-alternate.json
+Default output benchmark-results.json contains all workload inputs, metrics, category means and counts. Included raw results are in tests/results/. Use --baseline with a separately compiled Phase 5.1 API binary if checking backwards compatibility. No third-party packages.
+
+Testing: 800 generated finite datasets in eight categories, 3200 invariant-checked algorithm runs; first 400 additionally compared RR, ARR and RA-ARR V1 to old API with identical results. Two seeds; fixed RR quantum 2 and 5 respectively. Browser logic tested using injected test fetch linked to real executable, not localhost HTTP because browser navigation restricted. No real machine performance claim. Zero context switch overhead; one CPU; static RAM per process; known burst; user supplied interactive flags; no paging or I/O. Means are unweighted across datasets; interactive metric excludes datasets without interactive jobs. V2 may increase switches and does not universally win. Actual machine workload management remains unimplemented.
